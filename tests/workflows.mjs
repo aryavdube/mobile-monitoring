@@ -57,8 +57,10 @@ test("Role and project separation", () => {
 });
 test("Coach saves only allowed fields, resumes one draft and updates report", () => {
   const before = call(2).records.length;
-  call(0, { ...entry, coach: 1, goal: "not saved" });
+  call(0, { ...entry, coach: 1, goal: "not saved", step: 3 });
   const draft = call(0).records[0];
+  assert.equal(draft.step, 3);
+  assert.equal(call(2).records[0].step, null);
   assert.equal(draft.coach, 0);
   assert.equal(draft.goal, undefined);
   assert.throws(() => call(0, entry), /Duplicate/);
@@ -77,6 +79,36 @@ test("Unpublished revisions are private and publication updates the investigator
   assert.equal(call(2).modules[3].draft, null);
   call(3, { ...edit, action: "publish" });
   assert.equal(call(2).modules[3].content.title, "Changed");
+  assert.equal(call(3).modules[3].liveVersion, 3);
+  assert.equal(call(3).modules[3].revisions.length, 3);
+  assert.deepEqual(call(0).modules[3].revisions, []);
+  assert.throws(
+    () => call(3, { ...edit, action: "draft", version: 2 }),
+    /Another editor/,
+  );
+});
+test("Unpublished review copies and uploads are private until published", () => {
+  const content = call(3).modules[9].content;
+  const upload = {
+    action: "upload",
+    lesson: 9,
+    kind: "pdf",
+    bytes: new Uint8Array([1, 2, 3]),
+  };
+  assert.throws(() => call(0, upload), /access/);
+  const { file } = call(3, upload);
+  const request = { action: "asset", lesson: 9, file };
+  const draft = {
+    lesson: 9,
+    content: { ...content, title: "Revised title", pdfFile: file },
+  };
+  call(3, { action: "draft", ...draft });
+  assert.equal(call(0).modules[9].content.title, content.title);
+  assert.throws(() => call(0, request), /access/);
+  assert.throws(() => call(3, { ...request, lesson: 10 }), /unavailable/);
+  call(3, { action: "publish", ...draft });
+  assert.equal(call(0, request).payload, "AQID");
+  assert.throws(() => call(2, { ...request, slug: "harbor" }), /module/);
 });
 test("Admin assigns and removes membership", () => {
   call(4, { action: "create", name: "Sample Project" });

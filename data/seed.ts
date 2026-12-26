@@ -1,3 +1,4 @@
+import { topics } from "./topics";
 import outline from "./outline.json";
 import { domains, domain, Lesson } from "../lib/model";
 const practices =
@@ -88,14 +89,28 @@ export const seed: Lesson[] = outline.map(([title, description], i) => {
         " been since we spoke? What happened with your last plan?",
     monitor:
       "Ask about their experience first. Compare typical and unusual days without assuming a cause. If data are missing, use their account alone.",
-    question: "What fits your memory of the week? What did the device miss?",
-    intro: description,
-    invite: "Would it be helpful to try this together or just talk it through?",
+    question: [
+      "Does a change in heart rate fit how that day felt, or might something else have been happening?",
+      "How does the sleep estimate compare with how rested you felt?",
+      "What movement or effort might be missing from the step count?",
+    ][domain(i)],
+    intro: review
+      ? "Compare earlier plans with what happened. Notice effort and changes that a device would miss."
+      : "Ask before offering an example. Let the Veteran choose a situation that feels comfortable to discuss.",
+    invite:
+      topics[i][0] +
+      " Would you like to try an activity or just talk it through?",
     debrief: rest.join(" ") + " What felt useful or difficult?",
     goal: "What might you try next? If something gets in the way, what would be easier?",
-    example: "This week I could try this once. " + action,
+    example: topics[i][1],
     wrap: "Reflect back what mattered, any barriers and the choice to set or skip a goal. Confirm next contact.",
-    safety,
+    safety: [
+      safety,
+      "Avoid prescribing sleep targets or changes to medication or substance use. " +
+        safety,
+      "Adapt the discussion to the Veteran’s abilities and existing care guidance. Do not prescribe an exercise routine. " +
+        safety,
+    ][domain(i)],
     handout:
       "Try this at your own pace, or skip it. " +
       exercise +

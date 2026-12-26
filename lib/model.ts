@@ -51,14 +51,27 @@ export const fields = {
 export type Lesson = Record<keyof typeof fields, string> & {
   pdf: boolean;
   image: boolean;
+  pdfFile?: string;
+  imageFile?: string;
+  imageAlt?: string;
+};
+export type Revision = {
+  version: number;
+  editor: number;
+  date: string;
+  state: string;
+  content: Lesson;
 };
 export type ModuleData = {
+  revisions: Revision[];
+  liveVersion: number;
   id: number;
   content: Lesson;
   published: boolean;
   draft?: Lesson | null;
 };
 export type Activity = {
+  step?: number;
   id: number;
   study: string;
   coach: number;

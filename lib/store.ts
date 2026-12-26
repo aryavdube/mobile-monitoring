@@ -19,6 +19,9 @@ function database() {
  CREATE TABLE IF NOT EXISTS members(slug TEXT,user INTEGER,role TEXT,PRIMARY KEY(slug,user));
  CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY,user INTEGER,expires INTEGER);
  CREATE TABLE IF NOT EXISTS modules(slug TEXT,id INTEGER,live TEXT,draft TEXT,PRIMARY KEY(slug,id));
+ CREATE TABLE IF NOT EXISTS revisions(slug TEXT,lesson INTEGER,version INTEGER,editor INTEGER,date TEXT,state TEXT,content TEXT,PRIMARY KEY(slug,lesson,version));
+ CREATE TABLE IF NOT EXISTS bookmarks(record INTEGER PRIMARY KEY,step INTEGER);
+ CREATE TABLE IF NOT EXISTS assets(key TEXT PRIMARY KEY,slug TEXT,lesson INTEGER,kind TEXT,bytes BLOB);
  CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,slug TEXT,study TEXT,coach INTEGER,lesson INTEGER,date TEXT,status TEXT,UNIQUE(slug,study,coach,lesson,date));
  BEGIN IMMEDIATE;`);
   if (!db.prepare("SELECT slug FROM projects LIMIT 1").get()) {
@@ -59,6 +62,29 @@ function database() {
             statuses[[15, 13, 10].includes(i) ? 0 : i === 9 ? 2 : 1],
           ),
     );
+  }
+  // Update untouched review copies from the original release, never a staff edit.
+  if (db.prepare("PRAGMA user_version").get()?.user_version === 0) {
+    const update = db.prepare(
+      "UPDATE modules SET draft=? WHERE slug=? AND id=? AND live IS NULL AND draft=?",
+    );
+    seed.forEach((item, id) => {
+      if (id === 3) return;
+      const old = {
+        ...item,
+        question:
+          "What fits your memory of the week? What did the device miss?",
+        intro: item.description,
+        invite:
+          "Would it be helpful to try this together or just talk it through?",
+        example:
+          "This week I could try this once. " +
+          item.exercise.split(/(?<=\.) /)[0],
+        safety: seed[0].safety,
+      };
+      update.run(JSON.stringify(item), primary, id, JSON.stringify(old));
+    });
+    db.exec("PRAGMA user_version=1");
   }
   db.exec("COMMIT");
   connection = db;
@@ -168,12 +194,24 @@ export function handle(body: Record<string, unknown>, token: string) {
     else if (sub.startsWith("/reports")) requireAccess(report);
     else if (sub.startsWith("/sessions")) requireAccess(coach);
     else requireAccess(!sub || sub.startsWith("/manuals"));
+    const history = edit
+      ? db
+          .prepare("SELECT * FROM revisions WHERE slug=? ORDER BY version DESC")
+          .all(slug)
+      : [];
     const modules = db
       .prepare("SELECT * FROM modules WHERE slug=? ORDER BY id")
       .all(slug)
       .map((row) => ({
         id: row.id,
-        content: JSON.parse(String(row.live || row.draft)),
+        content: row.live ? JSON.parse(String(row.live)) : seed[Number(row.id)],
+        liveVersion: edit
+          ? (history.find((h) => h.lesson === row.id && h.state === "Published")
+              ?.version ?? (row.live ? 1 : 0))
+          : 0,
+        revisions: history
+          .filter((h) => h.lesson === row.id)
+          .map((h) => ({ ...h, content: JSON.parse(String(h.content)) })),
         published: !!row.live,
         draft: edit && row.draft ? JSON.parse(String(row.draft)) : null,
       }));
@@ -181,9 +219,9 @@ export function handle(body: Record<string, unknown>, token: string) {
       report || coach
         ? db
             .prepare(
-              "SELECT id,study,coach,lesson,date,status FROM records WHERE slug=? AND (coach=? OR ?) ORDER BY date DESC,id DESC",
+              "SELECT id,study,coach,lesson,date,status,CASE WHEN coach=? THEN (SELECT step FROM bookmarks WHERE record=records.id) END step FROM records WHERE slug=? AND (coach=? OR ?) ORDER BY date DESC,id DESC",
             )
-            .all(slug, me, Number(report))
+            .all(me, slug, me, Number(report))
         : [];
     const members = admin
       ? db.prepare("SELECT user,role FROM members WHERE slug=?").all(slug)
@@ -191,7 +229,7 @@ export function handle(body: Record<string, unknown>, token: string) {
     return { user: me, projects, project, modules, records, members };
   }
   if (action === "session") requireAccess(coach);
-  else requireAccess(edit);
+  else if (action !== "asset") requireAccess(edit);
   if (
     typeof lesson !== "number" ||
     !Number.isInteger(lesson) ||
@@ -200,6 +238,44 @@ export function handle(body: Record<string, unknown>, token: string) {
       .get(slug, lesson)
   )
     throw new Problem("Select a project module.");
+  if (action === "upload") {
+    // Only the API route can supply a validated binary, never a JSON client.
+    if (
+      !(body.bytes instanceof Uint8Array) ||
+      !["pdf", "image"].includes(String(body.kind))
+    )
+      throw new Problem("Invalid media.");
+    const file = crypto.randomUUID();
+    db.prepare("INSERT INTO assets VALUES (?,?,?,?,?)").run(
+      file,
+      slug,
+      lesson,
+      String(body.kind),
+      body.bytes,
+    );
+    return { file };
+  }
+  if (action === "asset") {
+    const file = String(body.file);
+    const live = JSON.parse(
+      String(
+        db
+          .prepare("SELECT live FROM modules WHERE slug=? AND id=?")
+          .get(slug, lesson)?.live || "{}",
+      ),
+    );
+    requireAccess(edit || live.pdfFile === file || live.imageFile === file);
+    const asset = db
+      .prepare(
+        "SELECT bytes,kind FROM assets WHERE key=? AND slug=? AND lesson=?",
+      )
+      .get(file, slug, lesson);
+    if (!asset) throw new Problem("Attachment unavailable.", 404);
+    return {
+      payload: Buffer.from(asset.bytes as Uint8Array).toString("base64"),
+      kind: asset.kind,
+    };
+  }
   if (action === "session") {
     if (
       typeof study !== "string" ||
@@ -229,7 +305,22 @@ export function handle(body: Record<string, unknown>, token: string) {
         "Duplicate session or closed draft. Check your session log before saving again.",
         409,
       );
-    return {};
+    const recordId =
+      id === undefined ? Number(result.lastInsertRowid) : Number(id);
+    if (
+      status === "Draft" &&
+      typeof body.step === "number" &&
+      Number.isInteger(body.step) &&
+      body.step >= 0 &&
+      body.step < 6
+    ) {
+      db.prepare("INSERT OR REPLACE INTO bookmarks VALUES (?,?)").run(
+        recordId,
+        body.step,
+      );
+    } else if (status !== "Draft")
+      db.prepare("DELETE FROM bookmarks WHERE record=?").run(recordId);
+    return { recordId };
   }
   if (action === "publish" || action === "draft") {
     const input = body.content as Lesson;
@@ -245,11 +336,79 @@ export function handle(body: Record<string, unknown>, token: string) {
         );
       clean[key] = value.trim();
     }
-    db.prepare(
-      action === "publish"
-        ? "UPDATE modules SET live=?,draft=NULL WHERE slug=? AND id=?"
-        : "UPDATE modules SET draft=? WHERE slug=? AND id=?",
-    ).run(JSON.stringify(clean), slug, lesson);
+    for (const kind of ["pdf", "image"] as const) {
+      const field = kind === "pdf" ? "pdfFile" : "imageFile";
+      const key = input[field];
+      if (key) {
+        if (
+          typeof key !== "string" ||
+          !db
+            .prepare(
+              "SELECT key FROM assets WHERE key=? AND slug=? AND lesson=? AND kind=?",
+            )
+            .get(key, slug, lesson, kind)
+        )
+          throw new Problem("Choose a valid module attachment.");
+        clean[field] = key;
+      }
+    }
+    if (clean.imageFile) {
+      if (
+        typeof input.imageAlt !== "string" ||
+        !input.imageAlt.trim() ||
+        input.imageAlt.length > 160
+      )
+        throw new Problem("Provide a short description of the image.");
+      clean.imageAlt = input.imageAlt.trim();
+    }
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const previous = db
+        .prepare("SELECT * FROM modules WHERE slug=? AND id=?")
+        .get(slug, lesson)!;
+      const newest = Number(
+        db
+          .prepare(
+            "SELECT MAX(version) v FROM revisions WHERE slug=? AND lesson=?",
+          )
+          .get(slug, lesson)?.v || 1,
+      );
+      if (body.version !== undefined && body.version !== newest)
+        throw new Problem(
+          "Another editor saved changes. Reload before publishing.",
+          409,
+        );
+      const revision = db.prepare(
+        "INSERT OR IGNORE INTO revisions VALUES (?,?,?,?,?,?,?)",
+      );
+      revision.run(
+        slug,
+        lesson,
+        1,
+        -1,
+        "",
+        previous.live ? "Published" : "Draft",
+        previous.live || previous.draft,
+      );
+      revision.run(
+        slug,
+        lesson,
+        newest + 1,
+        me,
+        new Date().toISOString(),
+        action === "publish" ? "Published" : "Draft",
+        JSON.stringify(clean),
+      );
+      db.prepare(
+        action === "publish"
+          ? "UPDATE modules SET live=?,draft=NULL WHERE slug=? AND id=?"
+          : "UPDATE modules SET draft=? WHERE slug=? AND id=?",
+      ).run(JSON.stringify(clean), slug, lesson);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
     return {};
   }
   throw new Problem("Unknown operation.");

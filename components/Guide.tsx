@@ -12,12 +12,13 @@ import {
   num,
   stages,
   Lesson,
+  ids,
 } from "../lib/model";
 import { Link } from "./App";
-import { SessionForm } from "./Records";
+import { PdfButton, Photo } from "./Media";
+import { ask, useGuard } from "./guard";
+import { breathing, questions } from "../lib/handout";
 import Landscape from "./Landscape";
-const breathing =
-  "Find a comfortable position. Notice your natural breath. If it feels good, allow an easy, slightly slower exhale. Return to your usual breathing. No deep breaths, holds or fixed pace are needed. Stop if uncomfortable and try grounding instead if you prefer.";
 function Senses() {
   return (
     <div className="grid senses">
@@ -143,6 +144,31 @@ function GuidedSenses() {
     </>
   );
 }
+function GuidedActivity({ exercise }: { exercise: string }) {
+  const parts = exercise.split(/(?<=[.?])\s+/);
+  const [index, advance] = useState(0);
+  return (
+    <section className="note" aria-live="polite">
+      <div className="cap">
+        Optional activity · {index + 1} of {parts.length}
+      </div>
+      <p>{parts[index]}</p>
+      {parts.length > 1 && (
+        <div className="row">
+          <button disabled={!index} onClick={() => advance(index - 1)}>
+            Previous prompt
+          </button>
+          <button onClick={() => advance((index + 1) % parts.length)}>
+            {index === parts.length - 1 ? "Start again" : "Next prompt"}
+          </button>
+        </div>
+      )}
+      <small>
+        Pause whenever you wish. It’s fine to just discuss the idea.
+      </small>
+    </section>
+  );
+}
 function Practice({
   c,
   flag,
@@ -168,7 +194,9 @@ function Practice({
           </button>
         ))}
       </div>
-      {choice === "Comfortable breathing" ? (
+      {choice === "Try the activity" ? (
+        <GuidedActivity exercise={c.exercise} />
+      ) : choice === "Comfortable breathing" ? (
         <p className="note">{breathing}</p>
       ) : choice === "Skip practice" ? (
         <p>Respect the choice to skip. Move on without asking for a reason.</p>
@@ -186,14 +214,31 @@ function Practice({
     </>
   );
 }
-function Handout({ c, flag }: { c: Lesson; flag: boolean }) {
+function Handout({
+  c,
+  flag,
+  slug,
+  lesson,
+}: {
+  c: Lesson;
+  flag: boolean;
+  slug: string;
+  lesson: number;
+}) {
   return (
     <article className="card handout">
+      <div className="handhead">
+        Veteran wellness / Take-home guide{" "}
+        <small>Proposed material · Stakeholder review</small>
+      </div>
       <div className="between">
         <h2>{flag ? "A Moment to Reset" : c.title}</h2>
-        <button onClick={() => window.print()}>
-          <Printer size={16} /> Print handout
-        </button>
+        <div className="row">
+          <PdfButton c={c} slug={slug} lesson={lesson} />
+          <button onClick={() => window.print()}>
+            <Printer size={16} /> Print handout
+          </button>
+        </div>
       </div>
       <p className="copy">{c.handout}</p>
       {flag && (
@@ -205,6 +250,7 @@ function Handout({ c, flag }: { c: Lesson; flag: boolean }) {
           <Senses />
         </>
       )}
+      {c.imageFile && <Photo slug={slug} lesson={lesson} c={c} />}
       {c.image && (
         <div
           className="scene sample"
@@ -216,13 +262,7 @@ function Handout({ c, flag }: { c: Lesson; flag: boolean }) {
       )}
       <h2>My practice plan</h2>
       <small>Optional · For printing only. Nothing here is saved.</small>
-      {[
-        "What would I like to try?",
-        "When might I try it?",
-        "What could get in the way?",
-        "What could help me remember?",
-        "One thing I want to remember",
-      ].map((t) => (
+      {questions.map((t) => (
         <label key={t}>
           {t}
           <input autoComplete="off" />
@@ -232,26 +272,7 @@ function Handout({ c, flag }: { c: Lesson; flag: boolean }) {
         Notice what works for you. Stop if uncomfortable and share what you
         discover with your coach.
       </p>
-      {c.pdf && (
-        <details>
-          <summary>Preview PDF · Practice worksheet</summary>
-          <object
-            type="application/pdf"
-            data={window.demoBase ? "./worksheet.pdf" : "/worksheet.pdf"}
-            width="100%"
-            height="490"
-          >
-            <p>PDF viewing requires a compatible browser.</p>
-          </object>
-          <a
-            href={window.demoBase ? "./worksheet.pdf" : "/worksheet.pdf"}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open worksheet PDF
-          </a>
-        </details>
-      )}
+      {c.pdf && <PdfButton c={c} slug={slug} lesson={lesson} worksheet />}{" "}
     </article>
   );
 }
@@ -261,6 +282,7 @@ type Props = {
   run: Action;
   draft?: Activity;
   preview?: boolean;
+  studyId?: string;
 };
 export default function Guide({
   moduleData,
@@ -268,22 +290,72 @@ export default function Guide({
   run,
   draft,
   preview,
+  studyId,
 }: Props) {
   const { id, content: c, published } = moduleData,
     flag = id === 3,
     d = domain(id),
     base = "/projects/" + data.project.slug;
-  const [step, set] = useState(0),
+  const [step, set] = useState(draft?.step || 0),
     [hand, switchTab] = useState(false),
     [choice, pick] = useState(""),
     [goal, write] = useState(""),
     [confidence, rate] = useState("");
+  const coach = !preview && data.project.role === "Coach";
+  const [study, select] = useState(
+      draft?.study || (studyId && ids.includes(studyId) ? studyId : ""),
+    ),
+    [date, day] = useState(
+      draft?.date ||
+        new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "America/Los_Angeles",
+        }).format(new Date()),
+    ),
+    [dirty, mark] = useState(false),
+    [saving, wait] = useState(false),
+    [alert, note] = useState("");
+  useGuard(!preview && dirty && (coach || hand));
+  async function save(status: string) {
+    if (!study || !date) {
+      window.scrollTo(0, 0);
+      note("Choose a fictional study ID and a session date before saving.");
+      return;
+    }
+    if (saving) return;
+    if (
+      (choice || goal || confidence) &&
+      !(await ask(
+        "Save activity and leave this guide? Practice, confidence and goal text are temporary and will be cleared.",
+      ))
+    )
+      return;
+    wait(true);
+    const ok = await run(
+      {
+        action: "session",
+        id: draft?.id,
+        study,
+        date,
+        lesson: id,
+        status,
+        step,
+      },
+      base + "/sessions?saved=" + encodeURIComponent(study + " · " + status),
+    );
+    if (!ok) wait(false);
+  }
   function move(i: number) {
+    if (coach) mark(true);
     set(i);
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() =>
+      document.querySelector(".stepbar")?.scrollIntoView({ block: "start" }),
+    );
   }
   return (
-    <section className={"guide " + (hand ? "printing" : "")}>
+    <section
+      className={"guide " + (hand ? "printing" : "")}
+      onChangeCapture={() => mark(true)}
+    >
       <div className="noprint">
         {!preview && (
           <Link href={base + "/manuals/" + slugs[d]}>← {domains[d]}</Link>
@@ -292,8 +364,54 @@ export default function Guide({
         <p>
           Module {num(id)} of 19 {flag ? " · 25–35 minutes" : ""} ·{" "}
           {preview ? "Preview" : published ? "Published in demo" : "Draft"} ·
-          Stakeholder review {draft && " · " + draft.study}
+          Stakeholder review
         </p>
+        {coach && !hand && (
+          <div className="sessionmeta">
+            <label>
+              Study ID
+              <select
+                disabled={!!draft}
+                value={study}
+                onChange={(e) => {
+                  select(e.target.value);
+                  note("");
+                }}
+              >
+                <option value="">Choose ID</option>
+                {ids.map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Session date
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => {
+                  day(e.target.value);
+                  note("");
+                }}
+              />
+            </label>
+            <small>
+              {dirty
+                ? "Unsaved session"
+                : draft
+                  ? "Saved draft · Step " + ((draft.step || 0) + 1)
+                  : "New session"}
+            </small>
+            <button disabled={saving} onClick={() => save("Draft")}>
+              Save draft & exit
+            </button>
+          </div>
+        )}
+        {!hand && alert && (
+          <p role="alert" className="validation">
+            {alert}
+          </p>
+        )}
         <div className="tabs">
           <button aria-pressed={!hand} onClick={() => switchTab(false)}>
             Coach guide
@@ -304,9 +422,31 @@ export default function Guide({
         </div>
       </div>
       <div hidden={!hand}>
-        <Handout c={c} flag={flag} />
+        <Handout c={c} flag={flag} slug={data.project.slug} lesson={id} />
       </div>
       <div hidden={hand}>
+        <div className="stepbar">
+          <span>Step {step + 1} of 6</span>
+          <progress value={step + 1} max={6} aria-label="Session progress" />
+          <button disabled={!step} onClick={() => move(step - 1)}>
+            Previous
+          </button>
+          {step < 5 ? (
+            <button className="primary" onClick={() => move(step + 1)}>
+              Next step <ArrowRight size={15} />
+            </button>
+          ) : coach ? (
+            <button
+              disabled={saving}
+              className="primary"
+              onClick={() => save("Completed")}
+            >
+              Complete session
+            </button>
+          ) : (
+            <span>Wrap-up</span>
+          )}
+        </div>
         <div className="reading">
           <nav aria-label="Session steps">
             {stages.map((s, i) => (
@@ -322,14 +462,23 @@ export default function Guide({
           </nav>
           <article className="card">
             <div className="cap">
-              Step {step + 1} of 6{" "}
+              {
+                [
+                  "Opening conversation",
+                  "Shared observation",
+                  "Optional practice",
+                  "Reflection",
+                  "Planning",
+                  "Closing conversation",
+                ][step]
+              }{" "}
               {flag &&
                 " · " + ["4–5", "3–5", "5", "4–6", "5", "3–4"][step] + " min"}
             </div>
             <h2>{stages[step]}</h2>
             <div hidden={step !== 0}>
               <p>{c.description}</p>
-              <details open>
+              <details>
                 <summary>Learning objectives</summary>
                 <ul>
                   {c.objectives.split("\n").map((t, i) => (
@@ -337,7 +486,7 @@ export default function Guide({
                   ))}
                 </ul>
               </details>
-              <details open>
+              <details>
                 <summary>Prepare before the call</summary>
                 {c.prep.split("\n").map((t, i) => (
                   <label className="check" key={i}>
@@ -360,12 +509,31 @@ export default function Guide({
             {step === 2 && <p>{c.intro}</p>}
             {step < 5 && (
               <blockquote>
-                <span className="cap">Suggested prompt</span>“
-                {[c.check, c.question, c.invite, c.debrief, c.goal][step]}”
+                <span className="cap">Say aloud · Suggested language</span>“
+                {
+                  [
+                    c.check,
+                    c.question,
+                    c.invite,
+                    choice === "Skip practice"
+                      ? "What, if anything, would you like to take away from our conversation?"
+                      : c.debrief,
+                    c.goal,
+                  ][step]
+                }
+                ”
               </blockquote>
             )}
             {step === 2 && (
-              <Practice c={c} flag={flag} choice={choice} pick={pick} />
+              <Practice
+                c={c}
+                flag={flag}
+                choice={choice}
+                pick={(value) => {
+                  mark(true);
+                  pick(value);
+                }}
+              />
             )}
             {step === 3 && (
               <p>
@@ -412,31 +580,44 @@ export default function Guide({
                   {confidence || "Not discussed"}
                   <small>These responses will not be saved.</small>
                 </div>
-                {!preview && data.project.role === "Coach" ? (
-                  <SessionForm
-                    data={data}
-                    run={run}
-                    draft={draft}
-                    lesson={id}
-                  />
+                {coach ? (
+                  <section className="finish">
+                    <h3>Record activity</h3>
+                    <p>
+                      {study || "Select study ID above"} · {date} · {num(id)}{" "}
+                      {c.title}
+                    </p>
+                    <small>
+                      Only the activity record is saved. Use the approved study
+                      system for documentation.
+                    </small>
+                    <div className="row">
+                      <button disabled={saving} onClick={() => save("Draft")}>
+                        Save draft & exit
+                      </button>
+                      <button
+                        disabled={saving}
+                        onClick={() => save("Not completed")}
+                      >
+                        Mark not completed
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={saving}
+                        onClick={() => save("Completed")}
+                      >
+                        Complete session
+                      </button>
+                    </div>
+                  </section>
                 ) : (
-                  <p>Only a coach in the live demo guide can log activity.</p>
+                  <p>Only a coach can save activity.</p>
                 )}
               </>
             )}
             <div className="safety">
-              <strong>Coach guidance · Scope and safety</strong>
+              <strong>Coach only · Scope and safety</strong>
               <p>{c.safety}</p>
-            </div>
-            <div className="between">
-              <button disabled={!step} onClick={() => move(step - 1)}>
-                Back
-              </button>
-              {step < 5 && (
-                <button className="primary" onClick={() => move(step + 1)}>
-                  Next step <ArrowRight size={16} />
-                </button>
-              )}
             </div>
           </article>
         </div>

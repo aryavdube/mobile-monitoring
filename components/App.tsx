@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  Activity,
   ArrowRight,
   BookOpen,
   ChartColumn,
@@ -10,12 +9,8 @@ import {
   LayoutDashboard,
   Users,
   PenLine,
-  Menu,
-  ArrowLeftRight,
   ShieldCheck,
   MessagesSquare,
-  Compass,
-  Folder,
   Wind,
   Moon,
   Footprints,
@@ -28,12 +23,13 @@ import {
   primary,
   domains,
   slugs,
-  num,
   route,
-  domain,
   Action,
 } from "../lib/model";
 import Landscape from "./Landscape";
+import { allowLeave, release } from "./guard";
+import { Launch, Directory } from "./Library";
+import { ChevronDown, BookOpenText } from "lucide-react";
 import { Log, SessionForm } from "./Records";
 import Guide from "./Guide";
 import { Editor, Members } from "./Admin";
@@ -73,7 +69,7 @@ export function Link({
   );
 }
 let previewKey = "";
-async function request(body: Record<string, unknown>) {
+export async function request(body: Record<string, unknown>) {
   const preview = !!window.demoBase;
   if (preview && !previewKey && body.action === "read") {
     go("/login?next=" + encodeURIComponent(current()));
@@ -103,64 +99,54 @@ async function request(body: Record<string, unknown>) {
 function Brand() {
   return (
     <div className="brand">
-      <span>
-        <Activity size={25} />
-      </span>
+      <BookOpenText size={26} />
       Peer Coaching
     </div>
   );
 }
 function Login({ next, run }: { next: string; run: Action }) {
-  const [who, pick] = useState(0);
+  const [who, select] = useState(0);
   return (
-    <div className="login">
-      <section className="scene">
-        <Landscape />
+    <div className="entrance">
+      <header className="mast">
         <Brand />
-        <div className="intro">
-          <div className="cap">Research workspace</div>
-          <h1>
-            Mobile
-            <br />
-            Monitoring
-          </h1>
-          <p>
-            Session guides and coaching tools for supporting Veterans in
-            everyday life.
-          </p>
-        </div>
-      </section>
-      <main className="signin">
-        <div>
-          <div className="demo">
-            <span />
-            Demo environment
+        <span className="demo">Demo environment</span>
+      </header>
+      <main className="access">
+        <div className="still" aria-hidden="true">
+          <div className="book">
+            <div className="bookTop">
+              Veteran wellness <span>Field guide</span>
+            </div>
+            <div className="bookTitle">
+              Mobile
+              <br />
+              Monitoring
+            </div>
+            <div className="bookSub">Peer coaching manual</div>
+            <Landscape />
+            <i />
           </div>
-          <h2>Sign in to the workspace</h2>
-          <p>Select a fictional staff account to explore the platform.</p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              run({ action: "login", user: who }, next);
-            }}
-          >
+        </div>
+        <form
+          className="roles"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run({ action: "login", user: who }, next);
+          }}
+        >
+          <div className="cap">Research workspace</div>
+          <h1>Choose your role</h1>
+          <p>Sign in to Mobile Monitoring with a demo account.</p>
+          <fieldset aria-label="Demo role">
             {[0, 2, 3, 4].map((n, i) => {
               const Icon = [MessagesSquare, ChartColumn, PenLine, ShieldCheck][
-                i
-              ];
+                  i
+                ],
+                chosen = who === n || (who === 1 && !i);
               return (
-                <label
-                  className={
-                    "account " +
-                    (([0, 1].includes(who) && !i) || who === n
-                      ? "selected"
-                      : "")
-                  }
-                  key={n}
-                >
-                  <span className="icon">
-                    <Icon />
-                  </span>
+                <label key={i} className={chosen ? "selected" : ""}>
+                  <Icon size={21} />
                   <span>
                     <strong>
                       {
@@ -172,41 +158,55 @@ function Login({ next, run }: { next: string; run: Action }) {
                         ][i]
                       }
                     </strong>
-                    <small>{staff[!i && who === 1 ? 1 : n]}</small>
+                    <small>
+                      {
+                        [
+                          "Run sessions and manage your log",
+                          "Review activity and export reports",
+                          "Revise and publish manual content",
+                          "Manage projects, access and content",
+                        ][i]
+                      }
+                    </small>
                   </span>
                   <input
                     type="radio"
-                    name="account"
-                    checked={(!i && who === 1) || who === n}
-                    onChange={() => pick(n)}
+                    name="role"
+                    checked={chosen}
+                    onChange={() => select(n)}
                   />
                 </label>
               );
             })}
-            {who <= 1 && (
-              <button
-                type="button"
-                className="plain swap"
-                onClick={() => pick(1 - who)}
+          </fieldset>
+          <div className="identity">
+            Demo account{" "}
+            {who < 2 ? (
+              <select
+                aria-label="Coach account"
+                value={who}
+                onChange={(e) => select(+e.target.value)}
               >
-                <ArrowLeftRight size={15} /> Switch to {staff[1 - who]}
-              </button>
+                {staff.slice(0, 2).map((v, i) => (
+                  <option key={v} value={i}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <strong>{staff[who]}</strong>
             )}
-            <button className="primary full">
-              Sign in as{" "}
-              {
-                ["coach", "coach", "investigator", "editor", "administrator"][
-                  who
-                ]
-              }{" "}
-              <ArrowRight size={19} />
-            </button>
-          </form>
-          <div className="hint">
-            <Info size={17} />
-            Fictional data only. Do not enter real participant information.
           </div>
-        </div>
+          <button className="primary full">
+            Sign in as{" "}
+            {["coach", "coach", "investigator", "editor", "administrator"][who]}{" "}
+            <ArrowRight size={18} />
+          </button>
+          <small className="privacy">
+            <Info size={15} />
+            Fictional data only. Do not enter participant information.
+          </small>
+        </form>
       </main>
     </div>
   );
@@ -219,7 +219,14 @@ export default function App() {
     [message, notify] = useState(""),
     [open, toggle] = useState(false);
   useEffect(() => {
-    function sync() {
+    let previous = current();
+    async function sync() {
+      if (previous !== current() && !(await allowLeave())) {
+        history.replaceState(null, "", "#" + previous);
+        return;
+      }
+      previous = current();
+      window.scrollTo(0, 0);
       set(current());
       load(undefined);
       toggle(false);
@@ -257,6 +264,7 @@ export default function App() {
     try {
       await request({ slug, ...body });
       if (destination && destination !== url) {
+        release();
         go(destination);
         return true;
       }
@@ -339,32 +347,10 @@ export default function App() {
         ...(report ? [["/reports", "Reports", ChartColumn]] : []),
         ...(edit ? [["/admin/modules", "Content editor", PenLine]] : []),
         ...(admin ? [["/admin/members", "Members", Users]] : []),
-      ] as [string, string, typeof Activity][])
+      ] as [string, string, typeof BookOpen][])
     : [];
   const index = slugs.indexOf(sub.split("/")[2]),
     lesson = modules?.find((m) => route(m.id) === sub);
-  const draft = records?.find((r) => r.status === "Draft"),
-    next = coach && draft ? draft.lesson : 3;
-  const manual = (
-    <div className="grid">
-      {domains.map((name, i) => {
-        const Icon = [Wind, Moon, Footprints][i];
-        return (
-          <Link
-            key={name}
-            className={"card domain d" + i}
-            href={base + "/manuals/" + slugs[i]}
-          >
-            <Icon size={28} />
-            <h3>{name}</h3>
-            <div className="between">
-              19 modules <ArrowRight size={19} />
-            </div>
-          </Link>
-        );
-      })}
-    </div>
-  );
   const active = nav.find(([s]) => (s ? sub.startsWith(s) : !sub))?.[1];
   function screen() {
     if (path === "/projects")
@@ -464,7 +450,8 @@ export default function App() {
           {admin && <Link href={base + "/admin/members"}>Manage members</Link>}
         </>
       );
-    if (sub === "/admin/modules") return <Editor data={data!} run={run} />;
+    if (sub === "/admin/modules")
+      return <Editor data={data!} run={run} selected={params.get("module")} />;
     if (sub === "/sessions/new")
       return (
         <>
@@ -477,10 +464,31 @@ export default function App() {
         <>
           {params.has("saved") && (
             <p role="status" className="note">
-              Session saved to your activity log.
+              {params.get("saved") === "1"
+                ? "Session saved"
+                : params.get("saved")}{" "}
+              · Saved to your activity log.
             </p>
           )}
           <Log data={data!} report={report} />
+        </>
+      );
+    if (
+      lesson &&
+      coach &&
+      params.has("draft") &&
+      !records.some(
+        (r) =>
+          r.lesson === lesson.id &&
+          r.id === Number(params.get("draft")) &&
+          r.status === "Draft",
+      )
+    )
+      return (
+        <>
+          <h1>Draft unavailable</h1>
+          <p>This draft was closed or is not in your session log.</p>
+          <Link href={base + "/sessions"}>Return to my sessions</Link>
         </>
       );
     if (lesson)
@@ -489,6 +497,7 @@ export default function App() {
           data={data!}
           run={run}
           moduleData={lesson}
+          studyId={params.get("study") || ""}
           draft={records.find(
             (r) =>
               coach &&
@@ -498,200 +507,145 @@ export default function App() {
           )}
         />
       );
-    if (sub === "/manuals")
-      return (
-        <>
-          <h1>Manual library</h1>
-          <p>
-            Three domains · 57 sessions · Proposed curriculum for stakeholder
-            review
-          </p>
-          {manual}
-          <p>
-            Each module pairs a coach guide with a printable Veteran handout.
-            Publication is limited to this demo.
-          </p>
-        </>
-      );
-    if (index >= 0 && sub === "/manuals/" + slugs[index])
-      return <Library data={data!} index={index} />;
+    if (
+      sub === "/manuals" ||
+      (index >= 0 && sub === "/manuals/" + slugs[index])
+    )
+      return <Directory data={data!} index={index} />;
     if (sub) return <h1>Page not found</h1>;
     return (
       <>
         <div className="between">
-          <h1>{project.name}</h1>
+          <div>
+            <div className="cap">{role} workspace</div>
+            <h1>{project.name}</h1>
+          </div>
           {coach && (
-            <Link className="primary" href={base + "/sessions/new"}>
-              <Plus size={18} /> Log session
+            <Link className="button" href={base + "/sessions/new"}>
+              <Plus size={16} /> Log past session
             </Link>
           )}
         </div>
-        <p>
-          Peer coaching manuals and session activity for the Veteran wellness
-          study.
-        </p>
-        <div className="overview">
-          <section className="feature">
-            <Landscape />
-            <div className="cap">
-              {coach && draft
-                ? "Continue coaching · " + draft.study
-                : "Featured session"}
-            </div>
-            <h2>{modules[next].content.title}</h2>
+        {coach ? (
+          <Launch data={data!} />
+        ) : (
+          <div className="summary">
             <div>
-              {domains[domain(next)]} · Module {num(next)}
+              <strong>{modules.length}</strong>Manual entries
             </div>
-            <Link
-              className="button"
-              href={
-                base +
-                route(next) +
-                (coach && draft ? "?draft=" + draft.id : "")
-              }
-            >
-              {coach && draft ? "Resume session" : "Open guide"}{" "}
-              <ArrowRight size={17} />
-            </Link>
-          </section>
-          <section className="card stats">
-            <h3>
-              {edit && !admin
-                ? "Manual status"
-                : coach
-                  ? "My activity"
-                  : "Project activity"}
-            </h3>
-            {(edit && !admin
-              ? [
-                  ["Modules", modules.length],
-                  ["Published", modules.filter((m) => m.published).length],
-                  ["With drafts", modules.filter((m) => m.draft).length],
-                ]
-              : [
-                  ["Sessions logged", records.length],
-                  [
-                    "Completed",
-                    records.filter((r) => r.status === "Completed").length,
-                  ],
-                  [
-                    "Drafts",
-                    records.filter((r) => r.status === "Draft").length,
-                  ],
-                ]
-            ).map(([k, v]) => (
-              <div className="between" key={k}>
-                {k}
-                <strong>{v}</strong>
+            <div>
+              <strong>{modules.filter((m) => m.published).length}</strong>
+              Published
+            </div>
+            {report && (
+              <div>
+                <strong>{records.length}</strong>Sessions logged
               </div>
-            ))}
+            )}
+            <Link
+              className="primary"
+              href={base + (report ? "/reports" : "/admin/modules")}
+            >
+              {report ? "View report" : "Manage content"}{" "}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        )}
+        <div className="shelf">
+          <section>
+            {coach || report ? (
+              <Log data={data!} compact />
+            ) : (
+              <Directory data={data!} index={-1} editor />
+            )}
+          </section>
+          <section>
+            <h2>Coaching manuals</h2>
+            {domains.map((name, i) => {
+              const Icon = [Wind, Moon, Footprints][i];
+              return (
+                <Link
+                  key={name}
+                  className="volume"
+                  href={base + "/manuals/" + slugs[i]}
+                >
+                  <Icon size={24} />
+                  <span>
+                    {name}
+                    <small>19 modules</small>
+                  </span>
+                  <ChevronRight size={18} />
+                </Link>
+              );
+            })}
+            {coach && (
+              <>
+                <h3>My activity</h3>
+                {["Completed", "Draft", "Not completed"].map((v) => (
+                  <div className="line" key={v}>
+                    {v}
+                    <b>{records.filter((r) => r.status === v).length}</b>
+                  </div>
+                ))}
+              </>
+            )}
           </section>
         </div>
-        <h2>Coaching manuals</h2>
-        {manual}
-        {coach || report ? (
-          <Log data={data!} compact />
-        ) : (
-          <Link className="button" href={base + "/admin/modules"}>
-            Edit curriculum
-          </Link>
-        )}
       </>
     );
   }
   return (
-    <div className="shell">
+    <div className={"shell " + (lesson ? "paper" : "")}>
       {feedback}
-      <aside className={open ? "visible" : ""}>
+      <header className="mast">
         <Brand />
         <Link href="/projects" className="switch">
-          <Folder size={17} />
-          {project?.name || "Projects"}
-          <ArrowLeftRight size={16} />
+          {project?.name || "Projects"} <ChevronDown size={16} />
         </Link>
-        <nav onClick={() => toggle(false)}>
-          {nav.map(([s, n, Icon]) => (
-            <Link
-              key={n}
-              href={base + s}
-              className={active === n ? "active" : ""}
-            >
-              <Icon size={19} />
-              {n}
-            </Link>
-          ))}
-        </nav>
-        <div className="bottom">
-          <Link href="/demo">
-            <Compass size={18} />
-            Demo links
-          </Link>
-          <Link href="/login">
-            <ArrowLeftRight size={18} />
-            Switch account
-          </Link>
-          <div className="identity">
+        <span className="demo">Demo · Fictional data</span>
+        <button
+          className="plain user"
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          <span>
+            {staff[user]
+              .split(" ")
+              .map((v) => v[0])
+              .join("")}
+          </span>
+          <b>
             {staff[user]}
-            <small>{role || "Demo staff"}</small>
-          </div>
-        </div>
-      </aside>
-      <section className="work">
-        <header>
-          <button
-            aria-label="Menu"
-            className="plain mobile"
-            onClick={() => toggle(!open)}
-          >
-            <Menu />
-          </button>
-          {active || "Workspace"}
-          <div className="demo">
-            <span />
-            Demo · Fictional data
-          </div>
-        </header>
-        <main key={url}>{screen()}</main>
-      </section>
-    </div>
-  );
-}
-function Library({ data, index }: { data: Workspace; index: number }) {
-  const [q, search] = useState("");
-  const rows = data.modules.filter(
-    (m) =>
-      domain(m.id) === index &&
-      (m.content.title + " " + num(m.id) + " " + m.content.description)
-        .toLowerCase()
-        .includes(q.toLowerCase()),
-  );
-  return (
-    <>
-      <Link href={home + "/manuals"}>← Manual library</Link>
-      <h1>{domains[index]}</h1>
-      <p>19 modules · Preliminary materials for stakeholder review</p>
-      <input
-        type="search"
-        aria-label="Search modules"
-        placeholder="Search by number, title or topic"
-        value={q}
-        onChange={(e) => search(e.target.value)}
-      />
-      {rows.map((m) => (
-        <Link className="card module" href={home + route(m.id)} key={m.id}>
-          <b>{num(m.id)}</b>
-          <div>
-            <h3>{m.content.title}</h3>
+            <small>{role || "Demo account"}</small>
+          </b>
+          <ChevronDown size={15} />
+        </button>
+        {open && (
+          <div className="accountmenu">
             <small>
-              {m.published ? "Published" : "Draft"}
-              {[6, 12, 18].includes(m.id % 19) && " · Review session"}
+              {role} · {staff[user]}
             </small>
-            <p>{m.content.description}</p>
+            <Link href="/projects">Switch project</Link>
+            <Link href="/demo">Demo links</Link>
+            <Link href="/login">Switch account</Link>
           </div>
-          <ChevronRight />
-        </Link>
-      ))}
-      {!rows.length && <p>No modules match your search.</p>}
-    </>
+        )}
+      </header>
+      <nav className="global">
+        {nav.map(([s, n]) => (
+          <Link
+            key={n}
+            href={base + s}
+            className={active === n ? "active" : ""}
+          >
+            {n}
+          </Link>
+        ))}
+        {!project && <Link href={home}>Mobile Monitoring</Link>}
+        <Link href="/demo">Demo links</Link>
+        <Link href="/login">Switch account</Link>
+      </nav>
+      <main key={url}>{screen()}</main>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   staff,
   route,
 } from "../lib/model";
+import { useGuard } from "./guard";
 import { Link } from "./App";
 import { Download, Plus } from "lucide-react";
 type Props = {
@@ -21,9 +22,12 @@ type Props = {
 };
 export function SessionForm({ data, run, draft, lesson }: Props) {
   const base = "/projects/" + data.project.slug;
-  const [pending, set] = useState(false);
+  const [pending, set] = useState(false),
+    [dirty, mark] = useState(false);
+  useGuard(dirty);
   return (
     <form
+      onChange={() => mark(true)}
       className="card"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -40,7 +44,9 @@ export function SessionForm({ data, run, draft, lesson }: Props) {
               date: values.date,
               status: values.status,
             },
-            base + "/sessions?saved=1",
+            base +
+              "/sessions?saved=" +
+              encodeURIComponent(values.study + " · " + values.status),
           ))
         )
           set(false);
@@ -271,15 +277,27 @@ export function Log({
               which("");
             }}
           >
-            Clear
+            Reset filters
           </button>
         </div>
       )}
+      {from && to && from > to && (
+        <p className="validation" role="alert">
+          The end date must be on or after the start date.
+        </p>
+      )}
       {report && (
-        <section className="card">
-          <h2>
-            {rows.length} logged · {done(rows)} completed
-          </h2>
+        <section className="report">
+          <div className="summary">
+            {["Logged", ...statuses].map((s, i) => (
+              <div key={s}>
+                <strong>
+                  {i ? rows.filter((r) => r.status === s).length : rows.length}
+                </strong>
+                {s}
+              </div>
+            ))}
+          </div>
           <p>Completion by domain and module · Select a domain to expand</p>
           {domains.map((d, i) => {
             const items = rows.filter((r) => domain(r.lesson) === i);
@@ -287,7 +305,6 @@ export function Log({
               <details key={d}>
                 <summary>
                   {d} · {done(items)} of {items.length} completed
-                  <progress value={done(items)} max={items.length} />
                 </summary>
                 {modules
                   .filter((m) => domain(m.id) === i)
@@ -309,7 +326,7 @@ export function Log({
       )}
       {!rows.length ? (
         <p className="card">
-          No sessions to show. Try another date range or clear the filters.
+          No sessions found. Try a different date range or reset the filters.
         </p>
       ) : (
         <div className="table">
@@ -362,6 +379,7 @@ export function Log({
       )}
       {detail && (
         <dialog
+          aria-label="Session details"
           ref={(node) => {
             if (node && !node.open) node.showModal();
           }}
