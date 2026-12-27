@@ -1,13 +1,59 @@
-# Presentation walkthrough
+# Demo walkthrough
 
-Start with a fresh database. These links open a running local Next.js app. In the [private preview](https://www.perplexity.ai/computer/a/mobile-monitoring-peer-coachin-F4e1TCyERmOo3KsoHiV0aQ), use Demo links in the top navigation instead. On mobile the account menu also includes Demo links.
+About ten minutes. Run `npm run reset` first so the dates and counts match, then `npm start`.
 
-1. [Dashboard](http://localhost:3000/projects/mobile-monitoring) · Coach Jordan Lee. Choose MM-1042. Show how the manual and module selectors identify the open draft, then point out personal counts and recent activity. No record represents a real Veteran.
-2. [Manual library](http://localhost:3000/projects/mobile-monitoring/manuals) · Any member. Show the three domains and open Stress Management. Search for breathing.
-3. [Module 04](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04?draft=16) · Jordan Lee. This seeded draft link assumes a fresh database. Check the preparation boxes, discuss the fictional trend and select 3-2-1 grounding. Advance the prompts or choose to skip. Switch to the handout and use View PDF. Show both pages, zoom, close the dialog, and return to the same stage. Save draft & exit. Reopen it and verify the step, then show the optional goal.
-4. [Stress](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management), [Sleep](http://localhost:3000/projects/mobile-monitoring/manuals/sleep) and [Physical Activity](http://localhost:3000/projects/mobile-monitoring/manuals/physical-activity) · Any member. Open in separate tabs locally to preserve the first session. Browse the 19 modules per domain and review markers. In the preview use the library, then resume the draft from the dashboard. Temporary entries are lost when leaving a guide.
-5. [Session completion](http://localhost:3000/projects/mobile-monitoring/sessions) · Jordan Lee. Resume MM-1042, go to Wrap up, select Complete session and acknowledge any notice about temporary responses. Verify the row. On a clean seed, total records remain 16 and completed records rise from 12 to 13. To add a separate record, use [Log a session](http://localhost:3000/projects/mobile-monitoring/sessions/new) with a different date.
-6. [Investigator report](http://localhost:3000/projects/mobile-monitoring/reports) · Switch to Avery Patel. Filter by Jordan Lee and MM-1042. Inspect the Dec 25, 2026 row, expand the domain and try CSV. Clear filters to reconcile totals.
-7. [Content editor](http://localhost:3000/projects/mobile-monitoring/admin/modules) · Switch to Casey Brooks. Search for Breathing, edit Module 04, change its title and preview the handout. Open Media to show validated attachments. Save a draft, check the live version and open History. The members’ edition should not have changed. Choose Publish edition and confirm, then switch to Avery and check the manual and report row. Restore the original title afterward.
+Open <http://localhost:3000/demo> in a second tab. Each button there signs in as the right account and opens the screen.
 
-Optional close. As Taylor Chen, create a fictional project in [Projects](http://localhost:3000/projects), open it and assign a member. Switch to an unassigned coach to demonstrate separation. Use [Demo links](http://localhost:3000/demo) to show the server denying admin access.
+## 1. Project dashboard
+
+**Jordan Lee, coach.** [/projects/mobile-monitoring](http://localhost:3000/projects/mobile-monitoring)
+
+- "Continue coaching" shows the most useful next action: an open draft for MM-1042.
+- Each row of marks is one participant's path through the 19 sessions. Tall marks are the reviews and the final plan.
+
+## 2. Manual library
+
+**Jordan Lee, coach.** [/manuals](http://localhost:3000/projects/mobile-monitoring/manuals)
+
+- All 57 modules are on one page. Open [Sleep](http://localhost:3000/projects/mobile-monitoring/manuals/sleep) to see descriptions and review status.
+- Press `/` and type "nap" to jump to a module from anywhere.
+
+## 3. Module 4
+
+**Jordan Lee, coach.** Go back to the dashboard and choose **Resume session**.
+
+- The guide opens at step 2, where the draft was left. The chart is fictional and has a day with no data on purpose.
+- Point out the layout. Serif text beside "Say" can be read aloud. "Coach only" is for staff.
+- Go to step 3. Choose **Try it together** and tap the boxes as things are named. Show that breathing and skipping are equal choices.
+- Choose **Handout PDF**. It opens in a small window that can be moved, zoomed, printed and downloaded. Move to step 4 with it open.
+- Switch to **Handout** and back. The step and answers are still there.
+- On step 5, type a next step, then choose **Save and exit** to show the warning. Stay on the page.
+
+## 4. Session completion
+
+**Jordan Lee, coach.** Go to step 6.
+
+- The summary is for reading back to the Veteran. It is not saved.
+- Choose **Complete session**. The log confirms it and highlights the row.
+
+## 5. Investigator report
+
+**Avery Patel, investigator.** [/reports](http://localhost:3000/projects/mobile-monitoring/reports)
+
+- After a reset there are 32 sessions, 27 completed. Completing the draft makes it 28.
+- Filter by coach or study ID. The figures, table and CSV change together.
+- Choose **Details** on a row to see the record and that participant's other sessions.
+
+## 6. Content editing
+
+**Casey Brooks, content editor.** [Module 4 in the editor](http://localhost:3000/projects/mobile-monitoring/admin/modules/stress-management/04)
+
+- Change the title and watch the preview, which uses the same components as the real page.
+- Choose **Save draft**. Members still see the live version.
+- Choose **Publish**. The dialog lists what changed.
+- Open **Version history**, load version 1 and publish it to put the original back.
+
+## If there is time
+
+- **Taylor Chen, administrator.** [Members](http://localhost:3000/projects/mobile-monitoring/admin/members): change a role and confirm it.
+- **Permissions.** As Jordan, open [the content table](http://localhost:3000/projects/mobile-monitoring/admin/modules) by its address. The server answers 403.

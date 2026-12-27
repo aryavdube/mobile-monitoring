@@ -1,6 +1,5 @@
 import next from "eslint-config-next/core-web-vitals";
-export default [
-  ...next,
-  { ignores: ["preview-build/**", ".next/**"] },
-  { rules: { "@next/next/no-html-link-for-pages": "off" } },
-];
+
+const config = [{ ignores: [".next/**", "next-env.d.ts"] }, ...next];
+
+export default config;

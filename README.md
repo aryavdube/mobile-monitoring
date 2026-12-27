@@ -1,12 +1,15 @@
-# Mobile Monitoring
+# Peer Coaching Workspace
 
-A Next.js peer coaching demonstration for research staff. **Fictional accounts, study IDs, trends and records only.** No institutional approval, patient data, clinical decisions or wearable connection. Do not enter private information. This is not a medical record or an institutional login.
+A Next.js demo of the Mobile Monitoring peer coaching platform. Coaches work through an interactive manual during a call and record the session. Editors publish the manuals, investigators review coaching activity and administrators manage projects.
 
-[Open the private preview](https://www.perplexity.ai/computer/a/mobile-monitoring-peer-coachin-F4e1TCyERmOo3KsoHiV0aQ) if granted access, or run the Next.js project locally. The preview needs a running sandbox backend and is not a permanent deployment. See the [presentation walkthrough](docs/demo.md) and [IT handoff](docs/deployment.md).
+**Everything in it is fictional.** There is no real authentication, institutional approval, participant data or wearable connection. Do not enter real participant information.
 
-## Local setup
+- [Demo walkthrough](docs/demo.md)
+- [Deployment guide and questions for IT](docs/deployment.md)
 
-Use Node 22.13 or later with built-in node:sqlite and npm. Tested with Node 22. An experimental SQLite warning is expected on Node 22. Run these commands in a local, private environment.
+## Run it
+
+You need Node.js 22.13 or later. Nothing else: no accounts, keys or external services.
 
 ```sh
 git clone https://github.com/aryavdube/mobile-monitoring.git
@@ -16,74 +19,122 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000/login). No passwords or external services are needed. The environment flag explicitly opts into a demo role picker. Never turn it on in a production service. The database seeds on first use.
+Open <http://localhost:3000>. The database is created and filled on the first request. Node prints a warning that SQLite is experimental, which is expected.
 
-To verify and run a production build, stop the development server first.
+For a presentation, use the production build. It is faster.
+
+```sh
+npm run build
+npm start
+```
+
+### Upgrading from version 1
+
+The database layout changed. If you already have a `monitoring.sqlite` file, the app stops with a message until you run `npm run reset`. Resetting deletes changes made in the old demo.
+
+### Reset the demo
+
+```sh
+npm run reset
+```
+
+This restores the original records, content and accounts, and signs everyone out. The server can keep running. Session dates are counted back from the day of the reset, so reset shortly before presenting.
+
+### Checks
 
 ```sh
 npm run lint
 npm run typecheck
 npm test
 npm run build
-npm start
 ```
 
-To reset, stop the server, run `npm run reset`, then `npm run dev` or `npm start`. This deletes all demo changes and login sessions from the configured .sqlite file. The next request recreates the seed. Keep DEMO_DB pointed only at a disposable demo file. Tests use an isolated temporary database.
+## Demo accounts
 
-## Accounts
+Choose an account on the sign-in page. There are no passwords. To change role while presenting, open the account menu at the top right.
 
-- Jordan Lee is the default coach. Choose Morgan Ellis from the Demo account menu to try a different coach's log. Each can view and update only their own drafts.
-- Avery Patel is the investigator. This account can also open the empty fictional Harbor Pilot workspace.
-- Casey Brooks edits and publishes curriculum but cannot see session records.
-- Taylor Chen is the global site administrator and manages membership, projects, reports and content. Logging is reserved for a coach.
-- Use Switch account in the top navigation or the account menu. Select the project name to switch workspaces. Roles can change by project. New projects start empty and do not inherit the Mobile Monitoring curriculum or records.
+| Account      | Role in Mobile Monitoring | Notes                                |
+| ------------ | ------------------------- | ------------------------------------ |
+| Jordan Lee   | Coach                     | Has an open draft for MM-1042        |
+| Morgan Ellis | Coach                     | Also a coach in Harbor Pilot         |
+| Avery Patel  | Investigator              | Also an investigator in Harbor Pilot |
+| Casey Brooks | Content editor            |                                      |
+| Taylor Chen  | Site administrator        | Every project                        |
+
+Harbor Pilot is a second, made-up project with one placeholder module. It exists to show that projects are separate.
 
 ## Direct links
 
-These are full Next.js routes for the local server. Substitute an approved host for localhost when available. Signed-out visitors return to the requested path after sign-in. An unauthorized account gets a restricted page, not a role override. The isolated preview instead uses the in-app Demo links page and hash navigation.
+Every link works on its own and after a refresh. A signed-out visitor signs in first and then returns to the same address. An account without permission gets a 403 page. The same list, with buttons that sign in as the right account, is at [/demo](http://localhost:3000/demo).
 
-| Screen | Path | Required access |
-| --- | --- | --- |
-| [Sign in](http://localhost:3000/login) | `/login` | All fictional staff |
-| [Presentation links](http://localhost:3000/demo) | `/demo` | Any signed-in account |
-| [Project switcher](http://localhost:3000/projects) | `/projects` | Any staff, creation by admin |
-| [Dashboard](http://localhost:3000/projects/mobile-monitoring) | `/projects/mobile-monitoring` | Project member |
-| [Manual library](http://localhost:3000/projects/mobile-monitoring/manuals) | `/projects/mobile-monitoring/manuals` | Project member |
-| [Stress Management](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management) | `/projects/mobile-monitoring/manuals/stress-management` | Project member |
-| [Breathing & Grounding](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04) | `/projects/mobile-monitoring/manuals/stress-management/04` | Project member |
-| [Sleep](http://localhost:3000/projects/mobile-monitoring/manuals/sleep) | `/projects/mobile-monitoring/manuals/sleep` | Project member |
-| [Physical Activity](http://localhost:3000/projects/mobile-monitoring/manuals/physical-activity) | `/projects/mobile-monitoring/manuals/physical-activity` | Project member |
-| [Session log](http://localhost:3000/projects/mobile-monitoring/sessions) | `/projects/mobile-monitoring/sessions` | Coach |
-| [Log a session](http://localhost:3000/projects/mobile-monitoring/sessions/new) | `/projects/mobile-monitoring/sessions/new` | Coach |
-| [Investigator report](http://localhost:3000/projects/mobile-monitoring/reports) | `/projects/mobile-monitoring/reports` | Investigator or admin |
-| [Content editor](http://localhost:3000/projects/mobile-monitoring/admin/modules) | `/projects/mobile-monitoring/admin/modules` | Content editor or admin |
-| [Members](http://localhost:3000/projects/mobile-monitoring/admin/members) | `/projects/mobile-monitoring/admin/members` | Site administrator |
+| Screen                   | Link                                                                                                                        | Who can open it               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Sign in                  | [/login](http://localhost:3000/login)                                                                                       | Everyone                      |
+| Presentation links       | [/demo](http://localhost:3000/demo)                                                                                         | Everyone                      |
+| Projects                 | [/projects](http://localhost:3000/projects)                                                                                 | Any account                   |
+| Project home             | [/projects/mobile-monitoring](http://localhost:3000/projects/mobile-monitoring)                                             | Any member                    |
+| Manual library           | […/manuals](http://localhost:3000/projects/mobile-monitoring/manuals)                                                       | Any member                    |
+| Stress Management        | […/manuals/stress-management](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management)                   | Any member                    |
+| Sleep                    | […/manuals/sleep](http://localhost:3000/projects/mobile-monitoring/manuals/sleep)                                           | Any member                    |
+| Physical Activity        | […/manuals/physical-activity](http://localhost:3000/projects/mobile-monitoring/manuals/physical-activity)                   | Any member                    |
+| Module 4                 | […/manuals/stress-management/04](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04)             | Any member                    |
+| Module 4, 3-2-1 exercise | […/04?step=3](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04?step=3)                         | Any member                    |
+| Module 4, handout        | […/04?view=handout](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04?view=handout)             | Any member                    |
+| Module 4, handout PDF    | […/04/handout.pdf](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04/handout.pdf)               | Any member                    |
+| Session log              | […/sessions](http://localhost:3000/projects/mobile-monitoring/sessions)                                                     | Coach                         |
+| Log a past session       | […/sessions/new](http://localhost:3000/projects/mobile-monitoring/sessions/new)                                             | Coach                         |
+| Session report           | […/reports](http://localhost:3000/projects/mobile-monitoring/reports)                                                       | Investigator, administrator   |
+| Content table            | […/admin/modules](http://localhost:3000/projects/mobile-monitoring/admin/modules)                                           | Content editor, administrator |
+| Module 4 in the editor   | […/admin/modules/stress-management/04](http://localhost:3000/projects/mobile-monitoring/admin/modules/stress-management/04) | Content editor, administrator |
+| Media                    | […/admin/media](http://localhost:3000/projects/mobile-monitoring/admin/media)                                               | Content editor, administrator |
+| Members and study IDs    | […/admin/members](http://localhost:3000/projects/mobile-monitoring/admin/members)                                           | Site administrator            |
 
-Additional presentation shortcuts, for the local server:
+Modules use two digits, 01 to 19. Add `?step=1` to `?step=6` to open a step. Report filters are part of the address, so a filtered report can be linked too.
 
-- [Resume the seeded MM-1042 draft](http://localhost:3000/projects/mobile-monitoring/manuals/stress-management/04?draft=16) as Jordan Lee before completing it.
-- [Edit the flagship guide](http://localhost:3000/projects/mobile-monitoring/admin/modules?module=3) as Casey Brooks or Taylor Chen. The catalog query uses a zero-based internal key, unlike the two-digit manual URL.
-- [Verify project separation in Harbor Pilot](http://localhost:3000/projects/harbor) as Avery Patel or Taylor Chen.
+## Where the content comes from
 
-Module paths use a two-digit suffix from 01 to 19. Each guide has six stages and a printable handout. The 57 proposed titles and descriptions are transcribed from the supplied manual outline, with the flagship title styled as in the coach guide. Module 04 in Stress Management adapts the supplied guide and take-home handout. Other guide and worksheet expansions are preliminary demonstration writing. Review markers identify modules 07, 13 and the final planning review. Published means released within this demo only.
+- **Module 4, Breathing & Grounding,** follows the supplied coach guide, Veteran handout and website example. It starts as published.
+- **The other 56 modules** use the titles and descriptions from the supplied curriculum outline. The session text and handouts were drafted for this demo and are labeled as drafts for stakeholder review. They have not been reviewed by a clinician, a peer specialist or a Veteran.
+- "Published" means visible in this demo. It is not study or IRB approval.
 
-## Working with this edition
+The source documents are not in this repository.
 
-- Coaching. Choose an ID, manual and module on the dashboard. A matching draft offers Resume instead of Start. Save draft & exit stores a step bookmark. Completion closes that row. The session log can also record a past session without opening the guide. In-app navigation warns before leaving unsaved changes. Browser refresh warnings depend on the host.
-- Handouts. Switch to Veteran handout and select View PDF. The in-page dialog offers page selection, zoom, print and download. The readable web version has an optional temporary worksheet. Changes typed into that worksheet appear in web printing, not the generated PDF. The original generic worksheet is still available as an extra attachment. No activity fields or coach guidance are passed to the PDF layout.
-- Editing. Search the catalog by title, topic or number, filter by publication or domain, then select an entry. Preview the same guide and handout components used by staff. Drafts stay private to authors and administrators. Other staff see the last published edition or the preliminary seed until publication. Original means the initial copy has no recorded edit timestamp. History can load a prior revision as a working copy. Publishing requires confirmation. Concurrent edits based on a stale version are rejected.
-- Media. Use only synthetic assets. Choose a static, unencrypted PDF of 1–12 pages, or a JPEG/PNG up to 12 megapixels. Files are limited to 2 MiB each. Specify alt text for uploaded images. The editor stages each file in SQLite before attaching it on save. A replacement PDF overrides the generated download but not the web text. Review both formats for consistency. Images appear in the web handout and web print layout.
-- Investigators. Date bounds are inclusive. Filters update all status counts, domain/module breakdowns, detail rows and CSV export. Reset filters restores the full project sample. Tables reflow into rows on phones.
+## What is stored
 
-## Architecture
+A session record holds the study ID, module, date, status and coach, plus its project. While a draft is open, the step to return to is kept in a separate table and deleted when the session closes. Practice answers, goals, confidence ratings and handout answers are never sent to the server.
 
-- `app/[[...path]]/page.tsx` handles server-side route access and direct links. `app/api/workspace/route.ts` accepts JSON requests and checks the demo flag. The Next.js client uses an HTTP-only same-site cookie backed by expiring random server tokens. Every operation checks the current assignment.
-- `lib/store.ts` owns SQLite, permissions, seeding and validation. Projects, memberships, login tokens, curriculum revisions and session records use separate tables. `lib/model.ts` holds shared types and identifiers. Staff and study IDs are a fixed fictional roster.
-- `data/outline.json` and `data/seed.ts` provide curriculum and practice content. Drafts of published material are restricted to editors and administrators. Unpublished modules show the original review edition to members, not unpublished edits. New revision and media tables are created on first use. Existing edited copies are not reset.
-- `components/` contains the shell, guide, activity/report screens, editor and landscape. `app/style.css` includes responsive and print rules. Fonts are bundled locally. The original demo PDF is a generic worksheet, not a private study attachment. The application generates topic-specific PDFs with pdf-lib, renders pages in the browser using PDF.js and validates and normalizes images with Sharp. Its optional regeneration script requires Python with reportlab, not needed to run the app.
-- The server stores only project, study ID, module, date, coach and status plus an internal row ID for activity. Same coach, day, ID and module count as one session. Draft bookmarks use a separate table keyed by record ID. The bookmark is removed at completion. Goals, confidence, preparation checks, practice choices and worksheet responses do not persist. Reports use current module names, not historical title snapshots.
-- `tests/handouts.mjs` generates and parses all 57 seed PDFs. `tests/workflows.mjs` covers all-module content completeness, permissions, activity lifecycle, publishing, membership, DB reopen and reset. `preview.tsx` and `scripts/preview.mjs` bundle the same React screens for an isolated preview, not for production hosting.
+## How the code is organized
 
-## Limits
+```text
+app/            Routes. Pages check access, load data and hand it to features.
+features/       Screens by task: guide, handout, sessions, reports, editor, shell.
+components/     Small shared pieces: dialogs, menu, status marks, session line.
+lib/            Rules and data access with no React. This is what the tests cover.
+data/           Fictional accounts and records, and the curriculum text.
+assets/fonts/   Font files used to draw the handout PDFs.
+public/demo/    One silent sample training clip.
+scripts/        The reset command.
+tests/          Functional tests that run on a temporary database.
+```
 
-This is a shared demo without identity verification. Any visitor with demo access can select an administrator. No real participant provisioning, clinical notes, SSO, notifications, automated alerts, production audit trail or multi-server concurrency management. The demo does not scan uploads for malware or purge unlinked assets until reset. Editors must verify that files contain only safe Veteran-facing material. Version history starts with this release, not prior activity. Generated PDFs use standard Latin fonts. Use web printing for unsupported characters. Some embedded browsers restrict printing or downloads. Run locally in a current desktop browser for full controls. The login session and review workflow are not production authentication or approval controls. See [deployment notes](docs/deployment.md) before considering any host.
+Some places to start:
+
+- `lib/access.ts` has the roles, what each may do and the demo sign-in. Every data function takes a `ProjectAccess`, so a query cannot be written without a project and a role.
+- `lib/request.ts` connects those rules to Next.js. Pages call `requireAccess()`, which redirects or returns a 403.
+- `lib/db.ts` is the only file that opens SQLite. It also holds the schema.
+- `lib/content.ts` checks module text and lists what is missing before publishing.
+- `lib/handout-pdf.ts` draws the two-page handout. It receives handout text only.
+- `features/guide/SessionWorkspace.tsx` is the page a coach uses during a call.
+
+Fonts are bundled, so the app makes no outside requests. The serif appears only on words a coach can say aloud.
+
+## Known limits
+
+- Sign-in is a role picker for demos. It proves nothing about who someone is.
+- SQLite needs one server with a disk that keeps files. See the [deployment guide](docs/deployment.md).
+- Uploads are checked for type, size, page count and active content, but not for viruses.
+- Generated PDFs cover Latin text. Other characters print as "?". Upload a PDF for other languages.
+- Generated PDFs are not tagged for screen readers. The web handout has the same text and is the accessible version.
+- Monitoring charts are drawn from a formula. No device is connected.
+- There is no audit trail beyond module version history.
+- Two people cannot edit the same module at once. The second person to save is told to reload.
