@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/ActionForm";
 import { signInAs } from "@/features/account/actions";
 import { DemoStrip, TopBar } from "@/features/shell/TopBar";
+import { demoEnabled } from "@/lib/access";
 import { currentUser } from "@/lib/request";
 
 export const metadata: Metadata = { title: "Presentation links" };
@@ -131,6 +133,8 @@ const screens = [
 ];
 
 export default async function DemoPage() {
+  // The sign-in page explains that demo accounts are turned off.
+  if (!demoEnabled()) redirect("/login");
   const user = await currentUser();
   return (
     <>
