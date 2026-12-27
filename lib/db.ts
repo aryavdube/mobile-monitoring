@@ -150,6 +150,17 @@ export function database() {
   return db;
 }
 
+/** Swaps in a database that was opened from another file. */
+export function replaceDatabase(db: DatabaseSync | undefined) {
+  store.demoDatabase?.close();
+  store.demoDatabase = db;
+}
+
+/** False for a copy written by a version of the demo with other tables. */
+export function hasCurrentSchema(db: DatabaseSync) {
+  return readVersion(db) === schemaVersion;
+}
+
 /** Drops every table and seeds again in one step, so a running server stays usable. */
 export function resetDatabase(db: DatabaseSync) {
   db.exec("PRAGMA foreign_keys = OFF;");

@@ -10,7 +10,7 @@ import type { MediaItem, ModuleMedia } from "./types";
  * Uploaded files live in the database, never in public/. A production version
  * can swap the two queries that read and write `bytes` for approved storage.
  */
-export const maxUploadBytes = 5 * 1024 * 1024;
+export const maxUploadBytes = 4 * 1024 * 1024;
 export const sampleVideoUrl = "/demo/grounding-sample.mp4";
 const maxPdfPages = 12;
 const maxImagePixels = 24_000_000;
@@ -114,7 +114,7 @@ export async function addMedia(
   assertModule(access, input.moduleId);
   if (!input.bytes.length) throw new RequestError("This file is empty.");
   if (input.bytes.length > maxUploadBytes) {
-    throw new RequestError("Choose a file of 5 MB or less.");
+    throw new RequestError("Choose a file of 4 MB or less.");
   }
   const checked =
     input.kind === "pdf"

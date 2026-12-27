@@ -3,6 +3,7 @@ import { AccountTable } from "@/features/account/AccountTable";
 import { DemoStrip } from "@/features/shell/TopBar";
 import styles from "@/features/account/Account.module.css";
 import { demoEnabled } from "@/lib/access";
+import { refreshCopy } from "@/lib/shared-copy";
 import { primaryProject, safeNextPath } from "@/lib/paths";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -18,6 +19,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const next = safeNextPath((await searchParams).next);
+  await refreshCopy();
 
   return (
     <>

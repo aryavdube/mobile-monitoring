@@ -164,7 +164,7 @@ test("uploads are checked before they are stored", async () => {
   await assert.rejects(upload("image", Buffer.from("<svg/>")), /JPEG or PNG/);
   await assert.rejects(
     upload("pdf", Buffer.alloc(5 * 1024 * 1024 + 1)),
-    /5 MB/,
+    /4 MB/,
   );
   await assert.rejects(
     addMedia(coach(), {

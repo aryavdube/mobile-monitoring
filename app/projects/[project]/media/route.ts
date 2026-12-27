@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AccessError, RequestError } from "@/lib/errors";
 import { addMedia, maxUploadBytes } from "@/lib/media";
-import { authorizeRequest, errorMessage } from "@/lib/request";
+import { authorizeRequest, errorMessage, saving } from "@/lib/request";
 
 type Context = { params: Promise<{ project: string }> };
 
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   const length = Number(request.headers.get("content-length"));
   if (!length || length > maxUploadBytes + formOverhead) {
     return NextResponse.json(
-      { error: "Choose a file of 5 MB or less." },
+      { error: "Choose a file of 4 MB or less." },
       { status: 413 },
     );
   }
@@ -42,12 +42,15 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (!(file instanceof File) || (kind !== "pdf" && kind !== "image")) {
       throw new RequestError("Choose a file to upload.");
     }
-    const saved = await addMedia(access, {
-      moduleId: Number(form.get("moduleId")),
-      kind,
-      name: file.name,
-      bytes: Buffer.from(await file.arrayBuffer()),
-    });
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const saved = await saving(() =>
+      addMedia(access, {
+        moduleId: Number(form.get("moduleId")),
+        kind,
+        name: file.name,
+        bytes,
+      }),
+    );
     return NextResponse.json(saved);
   } catch (error) {
     const status = error instanceof AccessError ? 403 : 400;

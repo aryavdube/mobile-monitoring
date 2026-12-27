@@ -10,6 +10,7 @@ import {
   type ProjectAccess,
 } from "./access";
 import { AccessError, RequestError } from "./errors";
+import { changeCopy, refreshCopy } from "./shared-copy";
 import type { User } from "./types";
 
 /** Connects the plain functions in lib/ to Next.js requests, cookies and redirects. */
@@ -18,8 +19,28 @@ const cookieLifetimeSeconds = 8 * 60 * 60;
 
 export type FormState = { error?: string; message?: string };
 
+const copyCookieName = "demo-copy";
+
 export async function currentUser(): Promise<User | null> {
-  return findUser((await cookies()).get(cookieName)?.value);
+  const store = await cookies();
+  await refreshCopy(Number(store.get(copyCookieName)?.value) || 0);
+  return findUser(store.get(cookieName)?.value);
+}
+
+/**
+ * Wrap every action that changes data. On a normal server it just runs the
+ * work. With a shared copy it also stores the change, and a cookie lets the
+ * next request see it even when another server answers.
+ */
+export function saving<Result>(work: () => Promise<Result>): Promise<Result> {
+  return changeCopy(work, async (copy) => {
+    (await cookies()).set(copyCookieName, String(copy), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: cookieLifetimeSeconds,
+    });
+  });
 }
 
 export async function requireUser(): Promise<User> {

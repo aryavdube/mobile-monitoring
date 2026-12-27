@@ -13,6 +13,7 @@ import {
   actionAccess,
   currentUser,
   errorMessage,
+  saving,
   type FormState,
 } from "@/lib/request";
 
@@ -20,18 +21,20 @@ export async function createProjectAction(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
-  let slug: string;
-  try {
-    const user = await currentUser();
-    if (!user) return { error: "Your sign-in has ended. Sign in again." };
-    slug = createProject(user, {
-      name: String(data.get("name") ?? ""),
-      description: String(data.get("description") ?? ""),
-    });
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
-  redirect(`/projects/${slug}/admin/members`);
+  return saving(async () => {
+    let slug: string;
+    try {
+      const user = await currentUser();
+      if (!user) return { error: "Your sign-in has ended. Sign in again." };
+      slug = createProject(user, {
+        name: String(data.get("name") ?? ""),
+        description: String(data.get("description") ?? ""),
+      });
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+    redirect(`/projects/${slug}/admin/members`);
+  });
 }
 
 export async function setRoleAction(
@@ -39,14 +42,16 @@ export async function setRoleAction(
   userId: number,
   roleName: string,
 ): Promise<FormState> {
-  try {
-    const role = assignableRoles.find((value) => value === roleName) ?? null;
-    setMemberRole(await actionAccess(projectSlug), userId, role);
-    revalidatePath(`/projects/${projectSlug}/admin/members`);
-    return { message: "Saved" };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
+  return saving(async () => {
+    try {
+      const role = assignableRoles.find((value) => value === roleName) ?? null;
+      setMemberRole(await actionAccess(projectSlug), userId, role);
+      revalidatePath(`/projects/${projectSlug}/admin/members`);
+      return { message: "Saved" };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  });
 }
 
 export async function addStaffAction(
@@ -54,14 +59,16 @@ export async function addStaffAction(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
-  try {
-    const name = String(data.get("name") ?? "");
-    addStaffAccount(await actionAccess(projectSlug), name);
-    revalidatePath(`/projects/${projectSlug}/admin/members`);
-    return { message: `${name.trim()} can now be given a role above.` };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
+  return saving(async () => {
+    try {
+      const name = String(data.get("name") ?? "");
+      addStaffAccount(await actionAccess(projectSlug), name);
+      revalidatePath(`/projects/${projectSlug}/admin/members`);
+      return { message: `${name.trim()} can now be given a role above.` };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  });
 }
 
 export async function addStudyIdAction(
@@ -69,12 +76,14 @@ export async function addStudyIdAction(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
-  try {
-    const studyId = String(data.get("studyId") ?? "");
-    addStudyId(await actionAccess(projectSlug), studyId);
-    revalidatePath(`/projects/${projectSlug}/admin/members`);
-    return { message: `${studyId.trim().toUpperCase()} added.` };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
+  return saving(async () => {
+    try {
+      const studyId = String(data.get("studyId") ?? "");
+      addStudyId(await actionAccess(projectSlug), studyId);
+      revalidatePath(`/projects/${projectSlug}/admin/members`);
+      return { message: `${studyId.trim().toUpperCase()} added.` };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  });
 }

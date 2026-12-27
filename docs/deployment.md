@@ -16,9 +16,16 @@ Anyone who can reach the demo can choose the administrator account. Do not put i
 
 If `DEMO_ENABLED` is not `1`, nobody can sign in and existing sign-ins stop working.
 
-### Hosts that do not keep files
+### Vercel
 
-On serverless platforms and containers without a volume, SQLite changes disappear on restart. Do not present such a preview as saving changes. Replace the database first, as described below.
+Serverless hosts do not keep files, so the demo can keep its SQLite file in a private Vercel Blob store.
+
+1. Create a project from this repository and connect a **private** Blob store to it.
+2. Set `DEMO_ENABLED=1`, `DEMO_SHARED_COPY=1` and `DEMO_DB=/tmp/demo.sqlite` for production.
+3. Deploy. The first change creates `demo/monitoring.sqlite.gz` in the store.
+4. To reset, delete that file and redeploy. `npm run reset` only affects a local file.
+
+Every change uploads the whole file, which suits a demo with a few people at a time and not a study. The free plan limits Blob operations each month. Anyone with the address can choose any demo account, including the administrator, so share it with care and keep it fictional.
 
 ## Before any real use
 
@@ -26,7 +33,7 @@ On serverless platforms and containers without a volume, SQLite changes disappea
 
 | Topic      | Pantheon                                                                                             | AWS                                                                                              |
 | ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Runtime    | Is Next.js 16 on Node.js 22 supported with server rendering, form posts and file uploads up to 5 MB? | Which service is approved to run a Node.js container or server?                                  |
+| Runtime    | Is Next.js 16 on Node.js 22 supported with server rendering, form posts and file uploads up to 4 MB? | Which service is approved to run a Node.js container or server?                                  |
 | Storage    | Is there an approved relational database and private file storage? Local disk may not persist.       | Which managed PostgreSQL and private file storage are approved, and in which account and region? |
 | Identity   | Can the approved identity provider be used, including for staff outside the UCLA network?            | The same question. Who creates and removes accounts?                                             |
 | Operations | Who applies updates, reads logs and restores backups?                                                | The same question, plus network and encryption settings.                                         |

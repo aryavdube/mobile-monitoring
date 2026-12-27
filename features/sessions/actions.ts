@@ -9,7 +9,12 @@ import {
   startSession,
   updateDraft,
 } from "@/lib/sessions";
-import { actionAccess, errorMessage, type FormState } from "@/lib/request";
+import {
+  actionAccess,
+  errorMessage,
+  saving,
+  type FormState,
+} from "@/lib/request";
 
 function readSession(data: FormData) {
   return {
@@ -30,15 +35,17 @@ export async function startSessionAction(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
-  let recordId: number;
-  try {
-    const access = await actionAccess(projectSlug);
-    recordId = startSession(access, readSession(data));
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
-  refresh(projectSlug);
-  redirect(`${modulePath}?session=${recordId}`);
+  return saving(async () => {
+    let recordId: number;
+    try {
+      const access = await actionAccess(projectSlug);
+      recordId = startSession(access, readSession(data));
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+    refresh(projectSlug);
+    redirect(`${modulePath}?session=${recordId}`);
+  });
 }
 
 export async function saveStepAction(
@@ -46,12 +53,14 @@ export async function saveStepAction(
   recordId: number,
   step: number,
 ): Promise<FormState> {
-  try {
-    saveStep(await actionAccess(projectSlug), recordId, step);
-    return { message: "Saved" };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
+  return saving(async () => {
+    try {
+      saveStep(await actionAccess(projectSlug), recordId, step);
+      return { message: "Saved" };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  });
 }
 
 /**
@@ -64,35 +73,39 @@ export async function saveSessionAction(
   _state: FormState,
   data: FormData,
 ): Promise<FormState> {
-  let savedId: number;
-  try {
-    const access = await actionAccess(projectSlug);
-    const input = {
-      ...readSession(data),
-      status: String(data.get("status") ?? ""),
-    };
-    if (recordId === null) {
-      savedId = logSession(access, input);
-    } else {
-      updateDraft(access, recordId, input);
-      savedId = recordId;
+  return saving(async () => {
+    let savedId: number;
+    try {
+      const access = await actionAccess(projectSlug);
+      const input = {
+        ...readSession(data),
+        status: String(data.get("status") ?? ""),
+      };
+      if (recordId === null) {
+        savedId = logSession(access, input);
+      } else {
+        updateDraft(access, recordId, input);
+        savedId = recordId;
+      }
+    } catch (error) {
+      return { error: errorMessage(error) };
     }
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
-  refresh(projectSlug);
-  redirect(`/projects/${projectSlug}/sessions?saved=${savedId}`);
+    refresh(projectSlug);
+    redirect(`/projects/${projectSlug}/sessions?saved=${savedId}`);
+  });
 }
 
 export async function discardDraftAction(
   projectSlug: string,
   recordId: number,
 ): Promise<FormState> {
-  try {
-    discardDraft(await actionAccess(projectSlug), recordId);
-    refresh(projectSlug);
-    return { message: "Draft deleted" };
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
+  return saving(async () => {
+    try {
+      discardDraft(await actionAccess(projectSlug), recordId);
+      refresh(projectSlug);
+      return { message: "Draft deleted" };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  });
 }

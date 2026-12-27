@@ -15,7 +15,7 @@ const uploadRules = {
     withArticle: "a PDF",
     accept: "application/pdf",
     types: ["application/pdf"],
-    hint: "PDF, up to 5 MB and 12 pages. No forms, scripts or passwords.",
+    hint: "PDF, up to 4 MB and 12 pages. No forms, scripts or passwords.",
     wrongType: "Choose a PDF file.",
   },
   image: {
@@ -23,12 +23,12 @@ const uploadRules = {
     withArticle: "an image",
     accept: "image/png,image/jpeg",
     types: ["image/png", "image/jpeg"],
-    hint: "JPEG or PNG, up to 5 MB. Location and camera details are removed.",
+    hint: "JPEG or PNG, up to 4 MB. Location and camera details are removed.",
     wrongType: "Choose a JPEG or PNG image.",
   },
 };
 
-const maxBytes = 5 * 1024 * 1024;
+const maxBytes = 4 * 1024 * 1024;
 
 export type MediaFieldsProps = {
   projectSlug: string;
@@ -221,7 +221,7 @@ function Upload({
       return;
     }
     if (file.size > maxBytes) {
-      setState({ kind: "failed", message: "This file is larger than 5 MB." });
+      setState({ kind: "failed", message: "This file is larger than 4 MB." });
       return;
     }
     if (isReplacing) setWaiting(file);
