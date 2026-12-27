@@ -1,22 +1,55 @@
-# Demo hosting and IT decisions
+# Deployment guide
 
-## Running this version
+No hosting has been set up and no cloud resources were created. Pantheon and AWS are both still open. This page covers a private demo server, then what has to be settled before anything beyond a demo.
 
-Run a single Node process on an isolated, access-controlled demonstration host with a writable, persistent filesystem. Install from the lockfile, run npm run build and start with npm start. Supply DEMO_ENABLED=1 only in this isolated environment and set DEMO_DB to an absolute path on the private volume, never under public. Keep the source, generated builds and SQLite files separate. Stop the process before a reset. Use localhost for a laptop presentation. Do not expose the role picker as an authenticated service.
+## Private demo server
 
-The attached private preview uses npm run preview:build to bundle the React client in preview-build and a private proxy to the Next.js API on port 5000. The preview deployer replaces the port marker in index.html. This static wrapper uses hash paths, an in-memory session key and server-side checks. Refresh asks for sign-in again and returns to the requested route. All demo visitors share one sandbox database. SQLite survives reloads and restarts with the same disk, not sandbox deletion or replacement. There is no managed database or uptime guarantee. Use the repository for repeatable presentations. Generic public assets contain no study files.
+The app is one Node.js process and one database file.
 
-## Data and media boundaries
+1. Use Node.js 22.13 or later on a server that only invited people can reach, behind HTTPS and an access check such as a VPN or a proxy login.
+2. Copy the code, then run `npm ci` and `npm run build`.
+3. Set `DEMO_ENABLED=1`. Set `DEMO_DB` to a path on a disk that survives restarts, outside `public/`.
+4. Run `npm start`. Use one process only. Two processes on different disks would each have their own data.
+5. To reset, run `npm run reset` with the same settings.
 
-The first request adds revision, draft-bookmark and attachment tables to the demo database. Back up any existing demo file before an upgrade. A draft bookmark contains only the activity row key and current stage. An editor can restore earlier content into the working copy. Uploaded media are stored as SQLite blobs separated by project and module, and draft files are available only to editors and administrators. Other members can request only the current published attachments. The server validates file size and type, parses PDF structure and normalizes images. These checks do not replace a file safety service or human review. Historical or unlinked demo files remain until reset.
+Anyone who can reach the demo can choose the administrator account. Do not put it on the open internet.
 
-Use a recent browser. The private preview bundles the PDF renderer with the application. A restrictive browser may suppress native print or download actions. For a repeatable review use the local Next.js build, not a copied static preview directory.
+If `DEMO_ENABLED` is not `1`, nobody can sign in and existing sign-ins stop working.
 
-## Before any institutional pilot
+### Hosts that do not keep files
 
-- Ask Pantheon IT whether the proposed environment supports the required Node version, dynamic Next.js routes, POST endpoints, process lifecycle, private network controls and durable storage. A static export alone cannot run this application.
-- For AWS, confirm account ownership, approved region, network and TLS boundary, logging, secrets management, compute runtime, database and backup policies before selecting services. No AWS or Pantheon resources were created.
-- Replace demo login and session issuance with approved identity, invite and offboarding controls. Enforce project membership, session expiry, revocation, CSRF protection, least privilege and audited changes. Validate cross-project access independently.
-- If storage is ephemeral or more than one replica is needed, replace the SQLite implementation in lib/store.ts with an approved managed relational adapter, migrations, transaction tests and tested backups. Do not run independent copies of the local database.
-- Confirm handling of coded study IDs, allowed fields, retention, export permissions, incident response and approved documentation systems. Require study review of every curriculum expansion, safety text and escalation reference. Conduct accessibility and usability testing with representative staff and stakeholders.
-- Keep media limited to curated demo assets until private storage, authorization, malware scanning, file limits, captioning and retention are approved. Do not put restricted materials under public. Keep production data out of this repository and preview.
+On serverless platforms and containers without a volume, SQLite changes disappear on restart. Do not present such a preview as saving changes. Replace the database first, as described below.
+
+## Before any real use
+
+### Questions for IT
+
+| Topic      | Pantheon                                                                                             | AWS                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Runtime    | Is Next.js 16 on Node.js 22 supported with server rendering, form posts and file uploads up to 5 MB? | Which service is approved to run a Node.js container or server?                                  |
+| Storage    | Is there an approved relational database and private file storage? Local disk may not persist.       | Which managed PostgreSQL and private file storage are approved, and in which account and region? |
+| Identity   | Can the approved identity provider be used, including for staff outside the UCLA network?            | The same question. Who creates and removes accounts?                                             |
+| Operations | Who applies updates, reads logs and restores backups?                                                | The same question, plus network and encryption settings.                                         |
+
+Also confirm, whichever host is chosen:
+
+- whether coded study IDs may be stored there, and for how long
+- who may export the activity log
+- what has to be logged for audit
+- which video host is approved
+- the process for security and accessibility review
+
+### What to replace in the code
+
+| Part       | Now                          | Where                                                                              | Change                                                                                                                              |
+| ---------- | ---------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in    | Demo account picker          | `signIn()` and `findUser()` in `lib/access.ts`, `startLogin()` in `lib/request.ts` | Use the approved identity provider and map each person to a row in `users`. Roles and project checks stay as they are.              |
+| Database   | SQLite                       | `lib/db.ts` and the queries in `lib/`                                              | Use a managed database with migrations. Queries are plain SQL. They are synchronous today and need `await` with a network database. |
+| Files      | Stored in the database       | `readMedia()` and `addMedia()` in `lib/media.ts`                                   | Use approved private storage and add virus scanning.                                                                                |
+| Demo pages | `/demo` and the account menu | `app/demo`, `features/shell/AccountMenu.tsx`                                       | Remove.                                                                                                                             |
+
+The intake proposes Supabase and Vercel. The code depends on neither, so an approved service can take their place.
+
+### Content
+
+All curriculum text needs stakeholder review before use with a Veteran. The safety text refers to the study-approved escalation procedure and does not contain one.
